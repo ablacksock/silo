@@ -1,2 +1,7 @@
+# pesde
+/.pesde/
+/luau_packages/
+/lune_packages/
+
 # sourcemap
 /sourcemap.json
