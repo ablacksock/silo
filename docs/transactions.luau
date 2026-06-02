@@ -3,9 +3,9 @@
 const silo = require("@silo")
 
 -- transactions let you make atomic changes to stored data. there are two main forms:
--- 1) single-key atomic callback `store:update(key, (data) -> boolean?)`
--- 2) multi-key atomic transactions `store:tx({ key1, key2 }, (data1, data2) -> boolean?)`
--- both forms use the same commit semantics: return `true` to commit, `false`/`nil` to abort
+-- 1) single-key atomic callback `store:update(key, (data) -> data?)`
+-- 2) multi-key atomic transactions `store:tx({ key1, key2 }, (data1, data2) -> (data1?, data2?)`
+-- both forms use the same commit semantics: return `nil` to abort, and return data to commit
 
 -- best practices for both forms:
 -- 1) keep it deterministic
@@ -24,7 +24,7 @@ const store = silo.store(schema, silo.backends.temporary("player_data"))
 
 -- single-key atomic update
 -- use this when you only need to change one key
--- the callback receives the current value and should modify it mutably
+-- the callback receives the current value and returns the new value
 -- follows commit semantics
 
 store:update("player1", function(data: data)
@@ -35,7 +35,7 @@ store:update("player1", function(data: data)
 
 	data.coins -= 10
     data.is_premium = true
-	return true -- commit change
+	return data -- commit change
 end)
 
 -- multi-key atomic transaction
@@ -56,7 +56,7 @@ store:tx({ "player1", "player2" }, function(player1: data, player2: data)
 
 	player2.coins -= 50
 	player1.coins += 50
-	return true
+	return player1, player2
 end)
 
 -- how multi-key transactions work:
@@ -95,7 +95,7 @@ local function transfer_coins(from_key: string, to_key: string, amount: number)
 
 		from.coins -= amount
 		to.coins += amount
-		return true
+		return from, to
 	end)
 end
 

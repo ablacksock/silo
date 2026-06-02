@@ -5,7 +5,27 @@ an atomic datastore library
 install via wally:
 
 ```toml
-silo = "ratplier/silo@1.0.0"
+silo = "ratplier/silo@1.1.0"
+```
+
+quickstart
+
+```luau
+const schema = silo.schema {
+    coins = 10,
+    is_premium = false,
+}
+const store = silo.store(schema, silo.backends.temporary("player_data"))
+
+store:update("ratplier", function(data)
+    if data.coins < 10 then
+        return nil
+    end
+
+    data.coins -= 10
+    data.is_premium = true
+    return data
+end)
 ```
 
 ## documentation

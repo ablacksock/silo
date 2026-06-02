@@ -47,8 +47,8 @@ export type Store<T> = {
 
 	observe: (self: Store<T>, callback: (key: string, data: T) -> ()) -> Disconnect,
 	
-	update: (self: Store<T>, key: string, callback: (data: T) -> boolean?) -> boolean,
-	tx: (self: Store<T>, keys: { string }, callback: (...T) -> boolean?) -> boolean,
+	update: (self: Store<T>, key: string, callback: (data: T) -> T?) -> boolean,
+	tx: (self: Store<T>, keys: { string }, callback: (...T) -> (...T?)) -> boolean,
 	
 	view: (self: Store<T>, key: string) -> View<T>,
 	erase: (self: Store<T>, key: string) -> (),

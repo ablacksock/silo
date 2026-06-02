@@ -104,7 +104,7 @@ end
 function store.update<T>(
 	self: types.Store<T>,
 	key: string,
-	callback: (data: T) -> boolean?
+	callback: (data: T) -> T?
 ): boolean
 	local namespace = self._namespace
 	
@@ -128,19 +128,19 @@ function store.update<T>(
 		local after = util.deep_copy(before)
 
 		local transform_result = util.safe_call(callback, after)
-		local should_commit = transform_result.success and transform_result.data == true
+		local should_commit = transform_result.success and transform_result.data ~= nil
 
 		if not transform_result.success then
 			warn(`update callback errored for "{key}": {transform_result.error}`)
 			return nil
 		end
 
-		if not should_commit or util.deep_equal(after, before) then
+		if not should_commit or util.deep_equal(transform_result.data, before) then
 			return nil
 		end
 
-		committed_data = util.deep_freeze(after)
-		return wrap(self, after, nil)
+		committed_data = util.deep_freeze(transform_result.data)
+		return wrap(self, transform_result.data, nil)
 	end)
 
 	-- foreign lock intercepted, resolve the lock and retry
@@ -167,13 +167,13 @@ end
 function store.tx<T>(
 	self: types.Store<T>,
 	keys: { string },
-	callback: (...T) -> boolean?
+	callback: (...T) -> (...T?)
 ): boolean
 	local namespace = self._namespace
 	
 	-- snapshot the data for the transaction
 	local originals = {}
-	local working = {}
+	local working: { T } = {}
 
 	for index, key in keys do
 		local raw = namespace:read(key)
@@ -183,17 +183,24 @@ function store.tx<T>(
 		working[index] = util.deep_copy(migrated)
 	end
 
-	local callback_result = util.safe_call(callback, table.unpack(working))
-	const should_commit = callback_result.success and callback_result.data == true
+	local callback_result = util.safe_call(function()
+		return { callback(table.unpack(working)) }
+	end)
 
 	if not callback_result.success then
 		local key_list = table.concat(keys, '", "')
 		warn(`transaction callback errored for "{key_list}" {callback_result.error}`)		
 		return false
-	end
+	else
+		for index, working_data in working do
+			local data = callback_result.data[index]
 
-	if not should_commit then
-		return false
+			if data == nil then
+				return false
+			end
+
+			working[index] = util.deep_freeze(data)
+		end
 	end
 
 	-- create diff
