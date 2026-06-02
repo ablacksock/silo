@@ -1,0 +1,13 @@
+[package]
+name = "ratplier/silo"
+version = "1.0.0"
+authors = ["ratplier"]
+
+description = "an atomic datastore library"
+repository = "https://github.com/ratplier/silo"
+license = "MIT"
+
+registry = "https://github.com/UpliftGames/wally-index"
+realm = "server"
+
+[dependencies]

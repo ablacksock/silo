@@ -1,0 +1,21 @@
+name = "ratplier/silo"
+version = "1.0.0"
+authors = ["ratplier"]
+
+description = "an atomic datastore library"
+repository = "https://github.com/ratplier/silo"
+license = "MIT"
+
+includes = [
+    "pesde.toml",
+    "LICENSE",
+    "README.md",
+    "src/**/*.luau",
+]
+
+[target]
+environment = "luau"
+lib = "src/init.luau"
+
+[indices]
+default = "https://github.com/pesde-pkg/index"

@@ -1,0 +1,11 @@
+{
+  "name": "silo",
+  "tree": {
+    "$className": "DataModel",
+    "ServerScriptService": {
+      "silo": {
+        "$path": "src"
+      }
+    }
+  }
+}
