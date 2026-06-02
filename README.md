@@ -2,6 +2,12 @@
 
 an atomic datastore library
 
+install via wally:
+
+```toml
+silo = "ratplier/silo@1.0.0"
+```
+
 ## documentation
 
 - [backend](/docs/backend.luau) - guide to creating custom backends for `silo`
