@@ -10,8 +10,10 @@ return function(factory: () -> backend.RecordBackend)
 		end)
 
 		lest.it("reads, updates, cancels and erases against the latest state", function()
+			-- start with a fresh backend
 			local handle = factory()
 
+			-- write update cancel and erase one key
 			local missing = handle:get("a")
 			local before_create: unknown
 			local before_update: unknown
@@ -30,6 +32,7 @@ return function(factory: () -> backend.RecordBackend)
 			local erased = handle:erase("a")
 			local erased_again = handle:erase("a")
 
+			-- check what each operation saw
 			lest.expect(missing).toBe(nil)
 			lest.expect(before_create).toBe(nil)
 			lest.expect(created).toBe(false)
@@ -43,10 +46,12 @@ return function(factory: () -> backend.RecordBackend)
 		end)
 
 		lest.it("isolates values before committing and after returning them", function()
+			-- use a nested table to catch shallow copies
 			local handle = factory()
 			local input = { nested = { coins = 1 } }
 			local before_cancel: number?
 
+			-- change each table we can get hold of
 			local result = handle:update("a", function()
 				return input
 			end) :: typeof(input)
@@ -64,11 +69,13 @@ return function(factory: () -> backend.RecordBackend)
 				return nil
 			end)
 
+			-- check the stored value stayed put
 			lest.expect(before_cancel).toBe(1)
 			lest.expect((handle:get("a") :: typeof(input)).nested.coins).toBe(1)
 		end)
 
 		lest.it("commits all transaction keys or leaves them all unchanged", function()
+			-- only run this check if transactions are supported
 			local handle = factory()
 			if handle.unsupported.tx then
 				return
@@ -78,6 +85,7 @@ return function(factory: () -> backend.RecordBackend)
 			local before_first: unknown
 			local before_second: unknown
 
+			-- seed one key then write both
 			handle:update("a", function()
 				return 10
 			end)
@@ -91,6 +99,7 @@ return function(factory: () -> backend.RecordBackend)
 				return { 25 }
 			end)
 
+			-- check the commit and failed attempts
 			lest.expect(before_first).toBe(nil)
 			lest.expect(before_second).toBe(10)
 			lest.expect(committed[1]).toBe(15)

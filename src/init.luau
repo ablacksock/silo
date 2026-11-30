@@ -1,16 +1,21 @@
 --!strict
-local backend = require("@self/backend")
+local types = require("@self/types")
 local schema = require("@self/storage/schema")
 local record = require("@self/storage/record")
 local memory = require("@self/backends/memory")
 
-export type Backend = backend.Handle
-export type RecordBackend = backend.RecordBackend
-export type Operation = backend.Operation
-export type Unsupported = backend.Unsupported
-export type Schema<T> = schema.Schema<T>
-export type Record<T> = record.Record<T>
-export type View<T> = record.View<T>
+export type Backend = types.Handle
+export type Operation = types.Operation
+export type Unsupported = types.Unsupported
+
+export type RecordBackend = types.RecordBackend
+export type ValueBackend = types.ValueBackend
+export type MapBackend = types.MapBackend
+
+export type Schema<T> = types.Schema<T>
+export type Record<T> = types.Record<T>
+
+export type View<T> = types.View<T>
 
 return {
 	schema = schema.new,

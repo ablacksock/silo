@@ -1,29 +1,25 @@
 --!strict
-local operations = {
+local types = require("./types")
+
+local operations: types.Operations & { [string]: boolean? } = {
 	get = true,
 	update = true,
 	erase = true,
 	tx = true,
+	keys = true,
+	size = true,
 }
 
-export type Operation = keyof<typeof(operations)>
-export type Unsupported = { [string]: boolean? }
-export type Handle = {
-	unsupported: Unsupported,
-	[string]: unknown,
-}
+export type Operation = types.Operation
+export type Unsupported = types.Unsupported
+export type Handle = types.Handle
 
-export type Transform = (unknown) -> unknown
-export type Transaction = ({ unknown }) -> { unknown }?
+export type Transform = types.BackendTransform
+export type Transaction = types.BackendTransaction
 
-export type RecordBackend = {
-	unsupported: Unsupported,
-
-	get: (self: RecordBackend, key: string) -> unknown,
-	update: (self: RecordBackend, key: string, transform: Transform) -> unknown,
-	erase: (self: RecordBackend, key: string) -> boolean,
-	tx: ((self: RecordBackend, keys: { string }, transform: Transaction) -> { unknown }?)?,
-}
+export type ValueBackend = types.ValueBackend
+export type RecordBackend = types.RecordBackend
+export type MapBackend = types.MapBackend
 
 local function validate(handle: Handle)
 	assert(type(handle) == "table", "expected a silo backend")
@@ -35,19 +31,27 @@ local function validate(handle: Handle)
 	end
 
 	for operation in operations do
-		assert(
-			handle.unsupported[operation] or type(handle[operation]) == "function",
-			`missing backend method: {operation}`
-		)
+		local method = handle[operation]
+		local core = operation == "get" or operation == "update" or operation == "erase"
+		if core or method ~= nil then
+			assert(handle.unsupported[operation] or type(method) == "function", `missing backend method: {operation}`)
+		end
 	end
 end
 
-local function require_operation<T>(unsupported: Unsupported, operation: Operation, method: T?): T
+local function require_operation<T>(unsupported: Unsupported, operation: Operation, method: T?, storage: string): T
 	assert(
 		not unsupported[operation] and type(method) == "function",
-		`unsupported record backend operation: {operation}`
+		`unsupported {storage} backend operation: {operation}`
 	)
 	return method
+end
+
+local function validate_keyed(handle: ValueBackend, storage: string)
+	validate(handle :: Handle)
+	require_operation(handle.unsupported, "get", handle.get, storage)
+	require_operation(handle.unsupported, "update", handle.update, storage)
+	require_operation(handle.unsupported, "erase", handle.erase, storage)
 end
 
 local function validate_keys(keys: { string })
@@ -72,6 +76,7 @@ end
 return {
 	operations = table.freeze(operations),
 	validate = validate,
+	validate_keyed = validate_keyed,
 	require_operation = require_operation,
 	validate_keys = validate_keys,
 }

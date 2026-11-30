@@ -9,13 +9,16 @@ compliance.record(memory)
 
 lest.describe("memory backend", function()
 	lest.it("isolates handles and rejects reentrant and yielding mutations", function()
+		-- start with two separate handles
 		local handle = memory()
 		local other = memory()
 
+		-- seed one handle
 		handle:update("a", function()
 			return 1
 		end)
 
+		-- check that the backend rejects nested writes and yields
 		lest.expect(function()
 			handle:update("a", function()
 				handle:erase("a")

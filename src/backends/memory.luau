@@ -2,7 +2,9 @@
 local backend = require("../backend")
 local snapshot = require("../snapshot")
 
-type Memory = backend.RecordBackend & {
+type MemoryBackend = backend.RecordBackend & backend.MapBackend
+
+type Memory = MemoryBackend & {
 	_storage: { [string]: unknown },
 	_transforming: boolean,
 }
@@ -84,7 +86,23 @@ function namespace.tx(self: Memory, keys: { string }, transform: backend.Transac
 	return returned
 end
 
-return function(): backend.RecordBackend
+function namespace.keys(self: Memory): { string }
+	local keys = {}
+	for key in self._storage do
+		table.insert(keys, key)
+	end
+	return keys
+end
+
+function namespace.size(self: Memory): number
+	local size = 0
+	for _ in self._storage do
+		size += 1
+	end
+	return size
+end
+
+return function(): MemoryBackend
 	local self = {
 		unsupported = {},
 		_storage = {},
@@ -95,5 +113,7 @@ return function(): backend.RecordBackend
 	self.update = namespace.update
 	self.erase = namespace.erase
 	self.tx = namespace.tx
-	return self :: backend.RecordBackend
+	self.keys = namespace.keys
+	self.size = namespace.size
+	return self :: MemoryBackend
 end

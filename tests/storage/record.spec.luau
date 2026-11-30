@@ -7,6 +7,7 @@ local default = { coins = 0, stats = { level = 1 } }
 
 lest.describe("record", function()
 	lest.it("shares its constructor with store and migrates legacy data before validation", function()
+		-- set up a migration for the old data
 		local handle = memory()
 		local schema = silo.schema(default):migration(function(old)
 			return { coins = (old :: any).gold, stats = { level = 1 } }
@@ -16,6 +17,7 @@ lest.describe("record", function()
 			return { gold = 25 }
 		end)
 
+		-- read the old value and write it back
 		local record = silo.record(schema, handle)
 		local other = silo.store(schema, handle)
 		local migrated_coins = record:view("player"):get().coins
@@ -24,6 +26,7 @@ lest.describe("record", function()
 			return value
 		end)
 
+		-- check the alias and saved version
 		lest.expect(silo.store).toBe(silo.record)
 		lest.expect(migrated_coins).toBe(25)
 		lest.expect(updated).toBe(true)
@@ -32,14 +35,17 @@ lest.describe("record", function()
 	end)
 
 	lest.it("preserves extra fields by default and rejects them in strict shapes", function()
+		-- use both schemas on the same backend
 		local handle = memory()
 		local permissive = silo.record(silo.schema(default), handle)
 		local strict = silo.record(silo.schema(default, { strict = true }), handle)
 
+		-- seed an extra nested field
 		handle:update("player", function()
 			return { coins = 4, stats = { level = 2, xp = 10 } }
 		end)
 
+		-- check what each schema accepts
 		lest.expect((permissive:view("player"):get().stats :: any).xp).toBe(10)
 		lest.expect(function()
 			strict:view("player"):get()
@@ -47,16 +53,19 @@ lest.describe("record", function()
 	end)
 
 	lest.it("keeps the previous view when reads or transform validation fail", function()
+		-- cache a view before forcing any errors
 		local handle = memory()
 		local record = silo.record(silo.schema(default), handle)
 		local view = record:view("player")
 		local before = view:get()
 		local original_get = handle.get
 
-		handle.get = function(_: silo.RecordBackend, _: string): unknown
+		-- make the backend read fail
+		handle.get = function(_: silo.ValueBackend, _: string): unknown
 			error("read unavailable")
 		end
 
+		-- check that the cached view survives
 		lest.expect(function()
 			view:refresh()
 		end).toThrow("read unavailable")
@@ -76,6 +85,7 @@ lest.describe("record", function()
 	end)
 
 	lest.it("persists reset defaults, erases stored state, and notifies links after commit", function()
+		-- link records on separate backends
 		local handle = memory()
 		local record = silo.record(silo.schema(default), handle)
 		local target = silo.record(silo.schema(default), memory())
@@ -95,6 +105,7 @@ lest.describe("record", function()
 		end)
 		local initial_events = #events
 
+		-- update reset and erase the source
 		local updated = record:update("player", function(value)
 			value.coins = 10
 			return value
@@ -105,6 +116,7 @@ lest.describe("record", function()
 		local erased = record:erase("player")
 		local erased_again = record:erase("player")
 
+		-- check what got saved and what the link saw
 		lest.expect(initial_events).toBe(0)
 		lest.expect(updated).toBe(true)
 		lest.expect(linked_coins).toBe(10)
@@ -124,6 +136,7 @@ lest.describe("record", function()
 	end)
 
 	lest.it("publishes all transaction views before observers run and cancels atomically", function()
+		-- watch both views from each callback
 		local record = silo.record(silo.schema(default), memory())
 		local left = record:view("left")
 		local right = record:view("right")
@@ -134,6 +147,7 @@ lest.describe("record", function()
 			table.insert(seen, { key, left:get().coins, right:get().coins })
 		end)
 
+		-- commit both keys then try to cancel
 		local committed = record:tx(keys, function(first, second)
 			first.coins = 5
 			second.coins = 10
@@ -144,6 +158,7 @@ lest.describe("record", function()
 			return first, nil
 		end)
 
+		-- check commit order and rejected writes
 		lest.expect(committed).toBe(true)
 		lest.expect(canceled).toBe(false)
 		lest.expect(function()
@@ -163,10 +178,13 @@ lest.describe("record", function()
 	end)
 
 	lest.it("requires backend read, update, and erase support", function()
+		-- try each required backend method
 		for _, operation in { "get", "update", "erase" } do
 			local handle = memory()
+			-- disable one method
 			handle.unsupported[operation] = true
 
+			-- check that record creation fails
 			lest.expect(function()
 				silo.record(silo.schema(default), handle)
 			end).toThrow(`unsupported record backend operation: {operation}`)
@@ -174,6 +192,7 @@ lest.describe("record", function()
 	end)
 
 	lest.it("rejects unsupported transactions and invalid key lists before invoking callbacks", function()
+		-- count every call to the transform
 		local handle = memory()
 		local record = silo.record(silo.schema(default), handle)
 		local calls = 0
@@ -183,6 +202,7 @@ lest.describe("record", function()
 			return nil
 		end
 
+		-- check that bad keys never reach the callback
 		lest.expect(function()
 			record:tx({}, transform)
 		end).toThrow("transaction requires at least one key")

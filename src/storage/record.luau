@@ -2,34 +2,12 @@
 local backend = require("../backend")
 local schema_module = require("./schema")
 local snapshot = require("../snapshot")
+local subscriptions = require("./subscriptions")
+local types = require("../types")
 
-export type Disconnect = () -> ()
-export type View<T> = {
-	get: (self: View<T>) -> T,
-	refresh: (self: View<T>) -> (),
-}
-
-type Observer<T> = {
-	callback: (T?, string) -> (),
-	connected: boolean,
-}
-
-type State<T> = {
-	_schema: schema_module.Schema<T>,
-	_handle: backend.RecordBackend,
-	_cache: { [string]: T },
-	_observers: { Observer<T> },
-}
-
-export type Record<T> = State<T> & {
-	view: (self: Record<T>, key: string) -> View<T>,
-	update: (self: Record<T>, key: string, transform: (T) -> T?) -> boolean,
-	reset: (self: Record<T>, key: string) -> boolean,
-	erase: (self: Record<T>, key: string) -> boolean,
-	observe: (self: Record<T>, callback: (T?, string) -> ()) -> Disconnect,
-	link: <Target>(self: Record<T>, target: Target, callback: (Target, T?, string) -> ()) -> Disconnect,
-	tx: (self: Record<T>, keys: { string }, transform: (...T) -> ...T?) -> boolean,
-}
+export type Record<T> = types.Record<T>
+export type View<T> = types.View<T>
+export type Disconnect = types.Disconnect
 
 local function unpack_stored(raw: unknown, current_version: number): (unknown, number)
 	if type(raw) ~= "table" then
@@ -79,31 +57,18 @@ local function decode<T>(schema: schema_module.Schema<T>, raw: unknown): T
 	return schema_module.validate(schema, value)
 end
 
-local function refresh<T>(self: State<T>, key: string)
+local function refresh<T>(self: types.RecordState<T>, key: string)
 	self._cache[key] = snapshot.frozen(decode(self._schema, self._handle:get(key)))
 end
 
-local function cached<T>(self: State<T>, key: string): T
+local function cached<T>(self: types.RecordState<T>, key: string): T
 	if self._cache[key] == nil then
 		refresh(self, key)
 	end
 	return self._cache[key]
 end
 
-local function notify<T>(self: State<T>, value: T?, key: string)
-	for _, observer in table.clone(self._observers) do
-		if not observer.connected then
-			continue
-		end
-
-		local ok, error = pcall(observer.callback, value, key)
-		if not ok then
-			print("silo observer failed: ", error)
-		end
-	end
-end
-
-local function publish<T>(self: State<T>, keys: { string }, committed: { unknown }?): boolean
+local function publish<T>(self: types.RecordState<T>, keys: { string }, committed: { unknown }?): boolean
 	if committed == nil then
 		return false
 	end
@@ -116,7 +81,7 @@ local function publish<T>(self: State<T>, keys: { string }, committed: { unknown
 	end
 
 	for index, key in keys do
-		notify(self, values[index], key)
+		subscriptions.notify(self._observers, values[index], key)
 	end
 	return true
 end
@@ -134,7 +99,7 @@ function methods.view<T>(self: Record<T>, key: string): View<T>
 	}
 end
 
-function methods.update<T>(self: Record<T>, key: string, transform: (T) -> T?): boolean
+function methods.update<T>(self: Record<T>, key: string, transform: types.Transform<T>): boolean
 	local committed = self._handle:update(key, function(raw)
 		local value = transform(decode(self._schema, raw))
 		return if value == nil then nil else encode(self._schema, value)
@@ -157,31 +122,21 @@ function methods.erase<T>(self: Record<T>, key: string): boolean
 	self._cache[key] = nil
 
 	if erased then
-		notify(self, nil, key)
+		subscriptions.notify(self._observers, nil, key)
 	end
 
 	return erased
 end
 
-function methods.observe<T>(self: Record<T>, callback: (T?, string) -> ()): Disconnect
-	local observer: Observer<T> = { callback = callback, connected = true }
-	table.insert(self._observers, observer)
-
-	return function()
-		if not observer.connected then
-			return
-		end
-
-		local index = table.find(self._observers, observer)
-		if index then
-			table.remove(self._observers, index)
-		end
-
-		observer.connected = false
-	end
+function methods.observe<T>(self: Record<T>, callback: types.Callback<(T?, string)>): Disconnect
+	return subscriptions.observe(self._observers, callback)
 end
 
-function methods.link<T, Target>(self: Record<T>, target: Target, callback: (Target, T?, string) -> ()): Disconnect
+function methods.link<T, Target>(
+	self: Record<T>,
+	target: Target,
+	callback: types.LinkCallback<Target, (T?, string)>
+): Disconnect
 	return methods.observe(self, function(value, key)
 		callback(target, value, key)
 	end)
@@ -189,7 +144,7 @@ end
 
 function methods.tx<T>(self: Record<T>, keys: { string }, transform: (...T) -> ...T?): boolean
 	local handle = self._handle
-	local run = backend.require_operation(handle.unsupported, "tx", handle.tx)
+	local run = backend.require_operation(handle.unsupported, "tx", handle.tx, "record")
 
 	local ordered_keys = table.clone(keys)
 	backend.validate_keys(ordered_keys)
@@ -221,11 +176,7 @@ function methods.tx<T>(self: Record<T>, keys: { string }, transform: (...T) -> .
 end
 
 return function<T>(schema: schema_module.Schema<T>, handle: backend.RecordBackend): Record<T>
-	backend.validate(handle :: backend.Handle)
-
-	backend.require_operation(handle.unsupported, "get", handle.get)
-	backend.require_operation(handle.unsupported, "update", handle.update)
-	backend.require_operation(handle.unsupported, "erase", handle.erase)
+	backend.validate_keyed(handle, "record")
 
 	if not table.isfrozen(schema.migrations) then
 		table.freeze(schema.migrations)
@@ -235,15 +186,18 @@ return function<T>(schema: schema_module.Schema<T>, handle: backend.RecordBacken
 		_schema = schema,
 		_handle = handle,
 		_cache = {} :: { [string]: T },
-		_observers = {} :: { Observer<T> },
+		_observers = {} :: { types.Observer<T> },
 	}
 
-	self.view = methods.view
 	self.update = methods.update
+	self.tx = methods.tx
+
 	self.reset = methods.reset
 	self.erase = methods.erase
-	self.observe = methods.observe
+
 	self.link = methods.link
-	self.tx = methods.tx
+	self.observe = methods.observe
+	self.view = methods.view
+
 	return self
 end

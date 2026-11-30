@@ -1,21 +1,16 @@
 --!strict
 local snapshot = require("../snapshot")
+local types = require("../types")
 
-export type Options = { strict: boolean? }
-
-export type Migration<T> = (data: T) -> T
-export type Schema<T> = {
-	read default: T,
-	read _strict: boolean,
-	read migrations: { Migration<T> },
-	read migration: (self: Schema<T>, transform: Migration<T>) -> Schema<T>,
-}
+export type Options = types.SchemaOptions
+export type Migration<T> = types.Migration<T>
+export type Schema<T> = types.Schema<T>
 
 local function validate_shape(default: any, value: any, strict: boolean, path: string, active: { [any]: boolean })
-	assert(
-		typeof(default) == typeof(value),
-		`invalid record at {path}: expected {typeof(default)}, got {typeof(value)}`
-	)
+	if typeof(default) ~= typeof(value) then
+		local storage = string.match(path, "^[^.]+")
+		error(`invalid {storage} at {path}: expected {typeof(default)}, got {typeof(value)}`)
+	end
 
 	if type(default) ~= "table" then
 		return
@@ -37,6 +32,18 @@ local function validate_shape(default: any, value: any, strict: boolean, path: s
 	active[default] = nil
 end
 
+local function freeze_default<T>(default: T, path: string): T
+	assert(default ~= nil, `{path} default cannot be nil`)
+	local frozen = snapshot.frozen(default :: T)
+	validate_shape(frozen, frozen, false, path, {})
+	return frozen
+end
+
+local function validate_value<T>(default: T, value: unknown): T
+	validate_shape(default, value, false, "value", {})
+	return value :: T
+end
+
 local function new<T>(default: T, options: Options?): Schema<T>
 	assert(default ~= nil, "schema default cannot be nil")
 
@@ -44,7 +51,7 @@ local function new<T>(default: T, options: Options?): Schema<T>
 	local schema: Schema<T> = {
 		_strict = if options ~= nil then options.strict == true else false,
 
-		default = snapshot.frozen(default),
+		default = freeze_default(default, "record"),
 		migrations = migrations,
 		migration = function(self, transform)
 			assert(not table.isfrozen(migrations), "cannot modify schema after it is in use")
@@ -53,14 +60,14 @@ local function new<T>(default: T, options: Options?): Schema<T>
 		end,
 	}
 
-	validate_shape(schema.default, schema.default, false, "record", {})
-
 	table.freeze(schema)
 	return schema
 end
 
 return {
 	new = new,
+	freeze_default = freeze_default,
+	validate_value = validate_value,
 	validate = function<T>(schema: Schema<T>, value: unknown): T
 		validate_shape(schema.default, value, schema._strict, "record", {})
 		return value :: T
