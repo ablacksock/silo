@@ -1,7 +1,8 @@
 return {
     luau = {
         aliases = {
-            silo = "./src"
+            silo = "./src",
+            lest = "./.lest/core",
         }
     }
 }

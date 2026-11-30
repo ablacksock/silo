@@ -1,0 +1,3 @@
+[suites.unit]
+backend = "native"
+include = ["tests/**/*.spec.luau"]

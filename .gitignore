@@ -1,3 +1,5 @@
+/archive/
+
 # pesde
 /.pesde/
 /luau_packages/
@@ -5,3 +7,6 @@
 
 # sourcemap
 /sourcemap.json
+
+# generated Lest framework
+/.lest/

@@ -1,0 +1,16 @@
+{
+  "languages": {
+    "Luau": {
+      "language_servers": ["luau-lsp"],
+      "formatter": "language_server"
+    }
+  },
+  "lsp": {
+    "luau-lsp": {
+      "binary": {
+        "path": "instar",
+        "arguments": ["server"]
+      }
+    }
+  }
+}
