@@ -1,10 +1,10 @@
 [package]
-name = "ratplier/silo"
-version = "1.1.0"
+name = "ablacksock/silo"
+version = "2.0.0"
 authors = ["ratplier"]
 
 description = "an atomic datastore library"
-repository = "https://github.com/ratplier/silo"
+repository = "https://github.com/ablacksock/silo"
 license = "MIT"
 
 registry = "https://github.com/UpliftGames/wally-index"

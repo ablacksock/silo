@@ -1,23 +1,14 @@
 --!strict
+local backend = require("@self/backend")
 
-const types = require("@self/types")
+export type Backend = backend.Handle
+export type Operation = backend.Operation
+export type Unsupported = backend.Unsupported
 
-const store = require("@self/store")
-const schema = require("@self/schema")
-
-export type Schema<T> = types.Schema<T>
-export type Store<T> = types.Store<T>
-export type View<T> = types.View<T>
-
-const temporary = require("@self/backends/temporary")
-const datastore = require("@self/backends/datastore")
+local memory = require("@self/backends/memory")
 
 return {
-	store = store,
-	schema = schema,
-	
 	backends = {
-		temporary = temporary,
-		datastore = datastore,
+		memory = memory,
 	},
 }
