@@ -1,13 +1,21 @@
 [package]
 name = "ablacksock/silo"
-version = "2.0.0"
+version = "1.0.0"
 authors = ["ratplier"]
 
-description = "an atomic datastore library"
+description = "a datastore library"
 repository = "https://github.com/ablacksock/silo"
 license = "MIT"
 
 registry = "https://github.com/UpliftGames/wally-index"
 realm = "server"
+exclude = [
+    "archive",
+    "tests",
+    ".config.luau",
+    "instar.toml",
+    "lest.toml",
+    "rokit.toml",
+]
 
 [dependencies]
