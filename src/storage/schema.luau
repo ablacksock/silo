@@ -1,5 +1,5 @@
 --!strict
-local snapshot = require("../snapshot")
+local snapshot = require("../util/snapshot")
 local types = require("../types")
 
 export type Options = types.SchemaOptions

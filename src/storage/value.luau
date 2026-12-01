@@ -1,6 +1,6 @@
 --!strict
 local backend = require("../backend")
-local snapshot = require("../snapshot")
+local snapshot = require("../util/snapshot")
 local schema = require("./schema")
 local subscriptions = require("../util/subscriptions")
 local types = require("../types")

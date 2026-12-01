@@ -1,6 +1,6 @@
 --!strict
 local backend = require("../backend")
-local snapshot = require("../snapshot")
+local snapshot = require("../util/snapshot")
 local types = require("../types")
 local finite = require("../util/numeric")
 local validate_member = require("../util/member")
