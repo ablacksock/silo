@@ -1,7 +1,6 @@
 --!strict
 local types = require("@self/types")
 local schema = require("@self/storage/schema")
-local players = require("@self/storage/players")
 local record = require("@self/storage/record")
 local value = require("@self/storage/value")
 local map = require("@self/storage/map")
@@ -29,9 +28,6 @@ export type LeaseBackend = types.LeaseBackend
 
 export type Schema<T> = types.Schema<T>
 export type Record<T> = types.Record<T>
-export type Players<T> = players.Players<T>
-export type PlayerSession<T> = players.Session<T>
-export type PlayerOptions = players.Options
 export type Value<T> = types.Value<T>
 export type Map<T = unknown> = types.Map<T>
 
