@@ -6,7 +6,7 @@ local memory = silo.backends.memory
 local default = { coins = 0, stats = { level = 1 } }
 
 lest.describe("record", function()
-	lest.it("shares its constructor with store and migrates legacy data before validation", function()
+	lest.it("migrates legacy data before validation", function()
 		-- set up a migration for the old data
 		local handle = memory()
 		local schema = silo.schema(default):migration(function(old)
@@ -19,15 +19,14 @@ lest.describe("record", function()
 
 		-- read the old value and write it back
 		local record = silo.record(schema, handle)
-		local other = silo.store(schema, handle)
+		local other = silo.record(schema, handle)
 		local migrated_coins = record:view("player"):get().coins
 		local updated = record:update("player", function(value)
 			value.coins += 1
 			return value
 		end)
 
-		-- check the alias and saved version
-		lest.expect(silo.store).toBe(silo.record)
+		-- check the migrated value and saved version
 		lest.expect(migrated_coins).toBe(25)
 		lest.expect(updated).toBe(true)
 		lest.expect(other:view("player"):get().coins).toBe(26)

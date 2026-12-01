@@ -49,7 +49,6 @@ export type MapView<T> = types.View<T?>
 return {
 	schema = schema.new,
 	record = record,
-	store = record,
 	value = value,
 	map = map,
 
