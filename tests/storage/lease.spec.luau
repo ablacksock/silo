@@ -1,15 +1,18 @@
 --!strict
 local lest = require("@lest")
 local silo = require("@silo")
-local memory = require("@silo/backends/memory")
+
+local memory = silo.backends.memory
 
 lest.describe("lease", function()
 	lest.it("uses the acquisition duration after an explicit renewal", function()
 		-- start at zero so all deadlines are exact
 		local now = 0
-		local leases = silo.lease(memory(function()
-			return now
-		end))
+		local leases = silo.lease(memory({
+			clock = function()
+				return now
+			end,
+		}))
 		local first = assert(leases:acquire("worker", 10))
 
 		-- change the duration once then renew with the default

@@ -26,7 +26,7 @@ type Memory = MemoryBackend & {
 
 	_leases: { [string]: Claim },
 	_last_token: number,
-	_now: () -> number,
+	_clock: () -> number,
 }
 
 local function check_mutation(self: Memory)
@@ -270,7 +270,7 @@ end
 
 function namespace.acquire(self: Memory, key: string, ttl: number): string?
 	check_mutation(self)
-	local now = self._now()
+	local now = self._clock()
 	local expires_at = deadline(now, ttl)
 	if active_claim(self, key, now) ~= nil then
 		return nil
@@ -287,7 +287,7 @@ end
 
 function namespace.renew(self: Memory, key: string, token: string, ttl: number): boolean
 	check_mutation(self)
-	local now = self._now()
+	local now = self._clock()
 	local expires_at = deadline(now, ttl)
 	local claim = active_claim(self, key, now)
 	if claim == nil or claim.token ~= token then
@@ -300,7 +300,7 @@ end
 
 function namespace.release(self: Memory, key: string, token: string): boolean
 	check_mutation(self)
-	local claim = active_claim(self, key, self._now())
+	local claim = active_claim(self, key, self._clock())
 	if claim == nil or claim.token ~= token then
 		return false
 	end
@@ -310,11 +310,16 @@ function namespace.release(self: Memory, key: string, token: string): boolean
 end
 
 function namespace.valid(self: Memory, key: string, token: string): boolean
-	local claim = active_claim(self, key, self._now())
+	local claim = active_claim(self, key, self._clock())
 	return claim ~= nil and claim.token == token
 end
 
-return function(now: (() -> number)?): MemoryBackend
+return function(options: types.MemoryOptions?): MemoryBackend
+	local clock: () -> number = os.clock
+	if options and options.clock then
+		clock = options.clock
+	end
+
 	local self = {
 		unsupported = {},
 		_storage = {},
@@ -322,7 +327,7 @@ return function(now: (() -> number)?): MemoryBackend
 
 		_leases = {},
 		_last_token = 0,
-		_now = now or os.clock,
+		_clock = clock,
 	}
 
 	self.get = namespace.get

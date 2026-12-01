@@ -9,11 +9,12 @@ local set = require("@self/storage/set")
 local ordered = require("@self/storage/ordered")
 local queue = require("@self/storage/queue")
 local lease = require("@self/storage/lease")
-local new_memory = require("@self/backends/memory")
+local memory = require("@self/backends/memory")
 
 export type Backend = types.Handle
 export type Operation = types.Operation
 export type Unsupported = types.Unsupported
+export type MemoryOptions = types.MemoryOptions
 
 export type RecordBackend = types.RecordBackend
 export type ValueBackend = types.ValueBackend
@@ -60,8 +61,6 @@ return {
 	lease = lease,
 
 	backends = {
-		memory = function()
-			return new_memory()
-		end,
+		memory = memory,
 	},
 }

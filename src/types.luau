@@ -86,6 +86,10 @@ export type OrderedBackend = ValueBackend & {
 	size: ((self: OrderedBackend) -> number)?,
 }
 
+export type MemoryOptions = {
+	read clock: (() -> number)?,
+}
+
 export type QueueBackend = {
 	unsupported: Unsupported,
 

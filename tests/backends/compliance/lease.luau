@@ -3,20 +3,24 @@ local lest = require("@lest")
 local backend = require("@silo/backend")
 local contract = require("./contract")
 
-return function(factory: (() -> number) -> backend.LeaseBackend)
+return function(factory: ({ clock: () -> number }) -> backend.LeaseBackend)
 	lest.describe("lease backend compliance", function()
 		contract.check(function()
-			return factory(function()
-				return 0
-			end) :: backend.Handle
+			return factory({
+				clock = function()
+					return 0
+				end,
+			}) :: backend.Handle
 		end)
 
 		lest.it("expires at the deadline and fences off stale tokens", function()
 			-- control time without waiting
 			local now = 100
-			local handle = factory(function()
-				return now
-			end)
+			local handle = factory({
+				clock = function()
+					return now
+				end,
+			})
 
 			-- claim the same key twice then wait out the first owner
 			local first = assert(handle:acquire("worker", 5))
@@ -45,9 +49,11 @@ return function(factory: (() -> number) -> backend.LeaseBackend)
 		lest.it("renews from the current time without shortening a claim", function()
 			-- start with ten seconds
 			local now = 0
-			local handle = factory(function()
-				return now
-			end)
+			local handle = factory({
+				clock = function()
+					return now
+				end,
+			})
 			local token = assert(handle:acquire("worker", 10))
 
 			-- renew once past the old deadline and once with a shorter ttl
