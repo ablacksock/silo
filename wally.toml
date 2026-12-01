@@ -1,5 +1,5 @@
 [package]
-name = "ablacksock/silo"
+name = "ratplier/silo"
 version = "1.0.0"
 authors = ["ratplier"]
 
@@ -10,6 +10,7 @@ license = "MIT"
 registry = "https://github.com/UpliftGames/wally-index"
 realm = "server"
 exclude = [
+    ".github",
     "archive",
     "tests",
     ".config.luau",
