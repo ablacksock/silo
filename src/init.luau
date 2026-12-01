@@ -10,6 +10,7 @@ local ordered = require("@self/storage/ordered")
 local queue = require("@self/storage/queue")
 local lease = require("@self/storage/lease")
 local memory = require("@self/backends/memory")
+local roblox = require("@self/backends/roblox")
 
 export type Backend = types.Handle
 export type Operation = types.Operation
@@ -58,6 +59,8 @@ return {
 
 	queue = queue,
 	lease = lease,
+
+	roblox = roblox,
 
 	backends = {
 		memory = memory,
