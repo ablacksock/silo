@@ -6,6 +6,7 @@ local compliance = require("./compliance")
 local memory = silo.backends.memory
 
 compliance.record(memory)
+compliance.value(memory)
 
 lest.describe("memory backend", function()
 	lest.it("isolates handles and rejects reentrant and yielding mutations", function()
