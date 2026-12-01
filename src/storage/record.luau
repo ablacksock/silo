@@ -2,7 +2,7 @@
 local backend = require("../backend")
 local schema_module = require("./schema")
 local snapshot = require("../snapshot")
-local subscriptions = require("./subscriptions")
+local subscriptions = require("../util/subscriptions")
 local types = require("../types")
 
 export type Record<T> = types.Record<T>

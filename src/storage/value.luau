@@ -2,7 +2,7 @@
 local backend = require("../backend")
 local snapshot = require("../snapshot")
 local schema = require("./schema")
-local subscriptions = require("./subscriptions")
+local subscriptions = require("../util/subscriptions")
 local types = require("../types")
 
 local key = "__silo_value"

@@ -1,7 +1,7 @@
 --!strict
 local backend = require("../backend")
 local snapshot = require("../snapshot")
-local subscriptions = require("./subscriptions")
+local subscriptions = require("../util/subscriptions")
 local types = require("../types")
 
 export type Map<T = unknown> = types.Map<T>
