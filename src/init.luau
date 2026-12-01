@@ -7,6 +7,8 @@ local map = require("@self/storage/map")
 local counter = require("@self/storage/counter")
 local set = require("@self/storage/set")
 local ordered = require("@self/storage/ordered")
+local queue = require("@self/storage/queue")
+local lease = require("@self/storage/lease")
 local new_memory = require("@self/backends/memory")
 
 export type Backend = types.Handle
@@ -19,6 +21,8 @@ export type MapBackend = types.MapBackend
 export type CounterBackend = types.CounterBackend
 export type SetBackend = types.SetBackend
 export type OrderedBackend = types.OrderedBackend
+export type QueueBackend = types.QueueBackend
+export type LeaseBackend = types.LeaseBackend
 
 export type Schema<T> = types.Schema<T>
 export type Record<T> = types.Record<T>
@@ -28,6 +32,10 @@ export type Map<T = unknown> = types.Map<T>
 export type Counter = types.Counter
 export type Set = types.Set
 export type Ordered = types.Ordered
+
+export type Queue<T = unknown> = types.Queue<T>
+export type LeaseStore = types.LeaseStore
+export type Lease = types.Lease
 
 export type Member = types.Member
 export type RangeOptions = types.RangeOptions
@@ -47,6 +55,10 @@ return {
 	counter = counter,
 	set = set,
 	ordered = ordered,
+
+	queue = queue,
+	lease = lease,
+
 	backends = {
 		memory = function()
 			return new_memory()
