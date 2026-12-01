@@ -1,0 +1,82 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: paradoxum-games/setup-rokit@v3
+        with:
+          cache: true
+
+      - name: Test and check
+        run: |
+          lest --no-color --forbid-only
+          instar check
+          instar lint
+          instar format --check
+
+      - name: Build Roblox projects
+        run: |
+          rojo build default.project.json --output "${RUNNER_TEMP}/silo.rbxm"
+          rojo build tests/test.project.json --output "${RUNNER_TEMP}/silo-test.rbxl"
+
+      - name: Check release version
+        if: github.ref_type == 'tag'
+        run: |
+          version=$(sed -nE 's/^version[[:space:]]*=[[:space:]]*"([^"]+)"[[:space:]]*$/\1/p' wally.toml)
+          if [[ -z "$version" || "$GITHUB_REF_NAME" != "v$version" ]]; then
+            echo "Tag $GITHUB_REF_NAME must match the version in wally.toml"
+            exit 1
+          fi
+
+      - name: Package for Wally
+        run: |
+          archive="${RUNNER_TEMP}/silo.zip"
+          wally package --output "$archive"
+          if (( $(wc -c < "$archive") > 2 * 1024 * 1024 )); then
+            echo "::error::Wally package exceeds the 2 MiB upload limit"
+            exit 1
+          fi
+
+      - name: Upload release builds
+        if: github.ref_type == 'tag'
+        uses: actions/upload-artifact@v4
+        with:
+          name: silo-${{ github.ref_name }}
+          path: |
+            ${{ runner.temp }}/silo.rbxm
+            ${{ runner.temp }}/silo.zip
+
+      - name: Publish to Wally
+        if: github.event_name == 'push' && github.ref_type == 'tag'
+        env:
+          WALLY_AUTH_TOKEN: ${{ secrets.WALLY_AUTH_TOKEN }}
+        run: |
+          if [[ -z "$WALLY_AUTH_TOKEN" ]]; then
+            echo "::error::Set the WALLY_AUTH_TOKEN repository secret to publish to Wally"
+            exit 1
+          fi
+
+          wally login --token "$WALLY_AUTH_TOKEN"
+
+          # wally 0.3.2 can exit zero after the registry rejects the upload
+          wally publish | tee "${RUNNER_TEMP}/wally-publish.log"
+          if ! grep -Fxq 'Package published successfully!' "${RUNNER_TEMP}/wally-publish.log"; then
+            echo "::error::Wally did not confirm the upload"
+            exit 1
+          fi
