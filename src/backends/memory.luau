@@ -1,8 +1,16 @@
 --!strict
 local backend = require("../backend")
 local snapshot = require("../snapshot")
+local types = require("../types")
+local finite = require("../util/numeric")
+local validate_member = require("../util/member")
+local validate_range = require("../util/range")
 
-type MemoryBackend = backend.RecordBackend & backend.MapBackend
+type MemoryBackend = backend.RecordBackend
+	& backend.MapBackend
+	& backend.CounterBackend
+	& backend.SetBackend
+	& backend.OrderedBackend
 
 type Memory = MemoryBackend & {
 	_storage: { [string]: unknown },
@@ -94,12 +102,110 @@ function namespace.keys(self: Memory): { string }
 	return keys
 end
 
-function namespace.size(self: Memory): number
+local function set_at(self: Memory, key: string): { [types.Member]: boolean }?
+	local stored = self._storage[key]
+	assert(stored == nil or type(stored) == "table", "invalid stored set")
+	return stored :: { [types.Member]: boolean }?
+end
+
+function namespace.add(self: Memory, key: string, amount: number): number
+	check_mutation(self)
+	local stored = self._storage[key]
+	local count = if stored == nil then 0 else finite(stored, "stored count")
+	local result = finite(count + finite(amount, "counter amount"), "counter result")
+	self._storage[key] = result
+	return result
+end
+
+function namespace.insert(self: Memory, key: string, member: types.Member): boolean
+	check_mutation(self)
+	validate_member(member)
+	local members = set_at(self, key)
+	if members == nil then
+		self._storage[key] = { [member] = true }
+		return true
+	end
+	if members[member] then
+		return false
+	end
+	members[member] = true
+	return true
+end
+
+function namespace.remove(self: Memory, key: string, member: types.Member): boolean
+	check_mutation(self)
+	validate_member(member)
+	local members = set_at(self, key)
+	if members == nil or not members[member] then
+		return false
+	end
+	members[member] = nil
+	return true
+end
+
+function namespace.has(self: Memory, key: string, member: types.Member): boolean
+	validate_member(member)
+	local members = set_at(self, key)
+	return members ~= nil and members[member] == true
+end
+
+function namespace.members(self: Memory, key: string): { types.Member }
+	local result = {}
+	for member in set_at(self, key) or {} do
+		table.insert(result, member)
+	end
+	return result
+end
+
+function namespace.size(self: Memory, key: string?): number
 	local size = 0
-	for _ in self._storage do
-		size += 1
+	if key == nil then
+		for _ in self._storage do
+			size += 1
+		end
+	else
+		for _ in set_at(self, key) or {} do
+			size += 1
+		end
 	end
 	return size
+end
+
+function namespace.range(self: Memory, options: types.RangeOptions?): ({ string }, types.Scores)
+	validate_range(options)
+	local bounds: types.RangeOptions = options or {}
+	local keys: { string } = {}
+	local scores: types.Scores = {}
+	if bounds.limit == 0 then
+		return keys, scores
+	end
+
+	for key, raw in self._storage do
+		local score = finite(raw, "ordered score")
+		if (bounds.min == nil or score >= bounds.min) and (bounds.max == nil or score <= bounds.max) then
+			table.insert(keys, key)
+			scores[key] = score
+		end
+	end
+
+	table.sort(keys, function(left, right)
+		local a, b = scores[left], scores[right]
+		if a == b then
+			return left < right
+		end
+		if bounds.descending then
+			return a > b
+		end
+		return a < b
+	end)
+
+	if bounds.limit ~= nil then
+		for index = #keys, bounds.limit + 1, -1 do
+			scores[keys[index]] = nil
+			keys[index] = nil
+		end
+	end
+	return keys, scores
 end
 
 return function(): MemoryBackend
@@ -115,5 +221,12 @@ return function(): MemoryBackend
 	self.tx = namespace.tx
 	self.keys = namespace.keys
 	self.size = namespace.size
+
+	self.add = namespace.add
+	self.insert = namespace.insert
+	self.remove = namespace.remove
+	self.has = namespace.has
+	self.members = namespace.members
+	self.range = namespace.range
 	return self :: MemoryBackend
 end

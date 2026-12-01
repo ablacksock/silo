@@ -8,6 +8,13 @@ local operations: types.Operations & { [string]: boolean? } = {
 	tx = true,
 	keys = true,
 	size = true,
+
+	add = true,
+	insert = true,
+	remove = true,
+	has = true,
+	members = true,
+	range = true,
 }
 
 export type Operation = types.Operation
@@ -20,6 +27,9 @@ export type Transaction = types.BackendTransaction
 export type ValueBackend = types.ValueBackend
 export type RecordBackend = types.RecordBackend
 export type MapBackend = types.MapBackend
+export type CounterBackend = types.CounterBackend
+export type SetBackend = types.SetBackend
+export type OrderedBackend = types.OrderedBackend
 
 local function validate(handle: Handle)
 	assert(type(handle) == "table", "expected a silo backend")

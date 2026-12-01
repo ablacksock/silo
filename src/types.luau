@@ -8,6 +8,13 @@ export type Operations = {
 
 	keys: boolean,
 	size: boolean,
+
+	add: boolean,
+	insert: boolean,
+	remove: boolean,
+	has: boolean,
+	members: boolean,
+	range: boolean,
 }
 
 export type Operation = keyof<Operations>
@@ -36,6 +43,38 @@ export type RecordBackend = ValueBackend & {
 export type MapBackend = ValueBackend & {
 	keys: ((self: MapBackend) -> { string })?,
 	size: ((self: MapBackend) -> number)?,
+}
+
+export type CounterBackend = ValueBackend & {
+	add: (self: CounterBackend, key: string, amount: number) -> number,
+}
+
+export type Member = string | number
+
+export type SetBackend = {
+	unsupported: Unsupported,
+
+	insert: (self: SetBackend, key: string, member: Member) -> boolean,
+	remove: (self: SetBackend, key: string, member: Member) -> boolean,
+	erase: (self: SetBackend, key: string) -> boolean,
+
+	has: (self: SetBackend, key: string, member: Member) -> boolean,
+	size: (self: SetBackend, key: string) -> number,
+	members: (self: SetBackend, key: string) -> { Member },
+}
+
+export type RangeOptions = {
+	min: number?,
+	max: number?,
+	limit: number?,
+	descending: boolean?,
+}
+
+export type Scores = { [string]: number }
+
+export type OrderedBackend = ValueBackend & {
+	range: ((self: OrderedBackend, options: RangeOptions?) -> ({ string }, Scores))?,
+	size: ((self: OrderedBackend) -> number)?,
 }
 
 export type Disconnect = () -> ()
@@ -133,6 +172,48 @@ export type Map<T = unknown> = {
 	link: Link<Map<T>, (T?, string)>,
 	observe: Observe<Map<T>, (T?, string)>,
 	view: (self: Map<T>, key: string) -> View<T?>,
+}
+
+export type Counter = {
+	_handle: CounterBackend,
+	_cache: number?,
+	_observers: { Observer<number> },
+
+	add: (self: Counter, amount: number) -> number,
+	subtract: (self: Counter, amount: number) -> number,
+
+	reset: (self: Counter) -> boolean,
+	erase: (self: Counter) -> boolean,
+
+	link: Link<Counter, (number?)>,
+	observe: Observe<Counter, (number?)>,
+	view: (self: Counter) -> View<number>,
+}
+
+export type Set = {
+	_handle: SetBackend,
+
+	add: (self: Set, member: Member) -> boolean,
+	remove: (self: Set, member: Member) -> boolean,
+	erase: (self: Set) -> boolean,
+
+	has: (self: Set, member: Member) -> boolean,
+	size: (self: Set) -> number,
+	members: (self: Set) -> { Member },
+}
+
+export type Ordered = {
+	_handle: OrderedBackend,
+	_cache: Scores,
+
+	update: KeyedUpdate<Ordered, number?>,
+	replace: (self: Ordered, key: string, value: number) -> boolean,
+	erase: KeyedErase<Ordered>,
+
+	range: (self: Ordered, options: RangeOptions?) -> ({ string }, Scores),
+	size: (self: Ordered) -> number,
+
+	view: (self: Ordered, key: string) -> View<number?>,
 }
 
 return {}

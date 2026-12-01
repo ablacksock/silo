@@ -8,6 +8,9 @@ local memory = silo.backends.memory
 compliance.record(memory)
 compliance.value(memory)
 compliance.map(memory)
+compliance.counter(memory)
+compliance.set(memory)
+compliance.ordered(memory)
 
 lest.describe("memory backend", function()
 	lest.it("isolates handles and rejects reentrant and yielding mutations", function()
@@ -43,6 +46,30 @@ lest.describe("memory backend", function()
 		end)
 
 		lest.expect(updated).toBe(4)
+	end)
+
+	lest.it("guards counter and set writes during a transform", function()
+		-- leave both slots empty
+		local handle = memory()
+
+		-- try the native mutations from inside an update
+		lest.expect(function()
+			handle:update("other", function()
+				handle:add("count", 1)
+				return true
+			end)
+		end).toThrow("reentrant memory backend mutation")
+		lest.expect(function()
+			handle:update("other", function()
+				handle:insert("set", "member")
+				return true
+			end)
+		end).toThrow("reentrant memory backend mutation")
+
+		-- check that none of those writes got through
+		lest.expect(handle:get("count")).toBe(nil)
+		lest.expect(handle:members("set")).toEqual({})
+		lest.expect(handle:get("other")).toBe(nil)
 	end)
 end)
 
