@@ -30,7 +30,7 @@ local function notify<T>(observers: { Observer<T> }, value: T?, key: string)
 
 		local ok, message = pcall(observer.callback, value, key)
 		if not ok then
-			print("silo observer failed: ", message)
+			print("silo observer failed: ", if type(message) == "string" then message else "non-string error")
 		end
 	end
 end
