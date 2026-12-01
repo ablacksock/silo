@@ -3,7 +3,7 @@
 install via wally:
 
 ```toml
-silo = "ratplier/silo@1.0.0"
+silo = "ratplier/silo@2.0.0"
 ```
 
 quickstart
