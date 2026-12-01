@@ -5,16 +5,28 @@ local types = require("../types")
 local finite = require("../util/numeric")
 local validate_member = require("../util/member")
 local validate_range = require("../util/range")
+local validate_ttl = require("../util/ttl")
 
 type MemoryBackend = backend.RecordBackend
 	& backend.MapBackend
 	& backend.CounterBackend
 	& backend.SetBackend
 	& backend.OrderedBackend
+	& backend.QueueBackend
+	& backend.LeaseBackend
+
+type Claim = {
+	token: string,
+	expires_at: number,
+}
 
 type Memory = MemoryBackend & {
 	_storage: { [string]: unknown },
 	_transforming: boolean,
+
+	_leases: { [string]: Claim },
+	_last_token: number,
+	_now: () -> number,
 }
 
 local function check_mutation(self: Memory)
@@ -102,10 +114,10 @@ function namespace.keys(self: Memory): { string }
 	return keys
 end
 
-local function set_at(self: Memory, key: string): { [types.Member]: boolean }?
+local function collection_at(self: Memory, key: string): { [types.Member]: unknown }?
 	local stored = self._storage[key]
-	assert(stored == nil or type(stored) == "table", "invalid stored set")
-	return stored :: { [types.Member]: boolean }?
+	assert(stored == nil or type(stored) == "table", "invalid stored collection")
+	return stored :: { [types.Member]: unknown }?
 end
 
 function namespace.add(self: Memory, key: string, amount: number): number
@@ -120,7 +132,7 @@ end
 function namespace.insert(self: Memory, key: string, member: types.Member): boolean
 	check_mutation(self)
 	validate_member(member)
-	local members = set_at(self, key)
+	local members = collection_at(self, key)
 	if members == nil then
 		self._storage[key] = { [member] = true }
 		return true
@@ -135,7 +147,7 @@ end
 function namespace.remove(self: Memory, key: string, member: types.Member): boolean
 	check_mutation(self)
 	validate_member(member)
-	local members = set_at(self, key)
+	local members = collection_at(self, key)
 	if members == nil or not members[member] then
 		return false
 	end
@@ -145,13 +157,13 @@ end
 
 function namespace.has(self: Memory, key: string, member: types.Member): boolean
 	validate_member(member)
-	local members = set_at(self, key)
+	local members = collection_at(self, key)
 	return members ~= nil and members[member] == true
 end
 
 function namespace.members(self: Memory, key: string): { types.Member }
 	local result = {}
-	for member in set_at(self, key) or {} do
+	for member in collection_at(self, key) or {} do
 		table.insert(result, member)
 	end
 	return result
@@ -164,7 +176,7 @@ function namespace.size(self: Memory, key: string?): number
 			size += 1
 		end
 	else
-		for _ in set_at(self, key) or {} do
+		for _ in collection_at(self, key) or {} do
 			size += 1
 		end
 	end
@@ -208,11 +220,109 @@ function namespace.range(self: Memory, options: types.RangeOptions?): ({ string 
 	return keys, scores
 end
 
-return function(): MemoryBackend
+local function queue_at(self: Memory, key: string): { unknown }?
+	return collection_at(self, key) :: { unknown }?
+end
+
+function namespace.push(self: Memory, key: string, value: unknown)
+	check_mutation(self)
+	assert(value ~= nil, "queue value cannot be nil")
+	local item = snapshot.copy(value)
+	local queue = queue_at(self, key)
+
+	if queue == nil then
+		self._storage[key] = { item }
+	else
+		table.insert(queue, item)
+	end
+end
+
+function namespace.pop(self: Memory, key: string): unknown
+	check_mutation(self)
+	local queue = queue_at(self, key)
+	if queue == nil or #queue == 0 then
+		return nil
+	end
+
+	local item = snapshot.copy(queue[1])
+	table.remove(queue, 1)
+	return item
+end
+
+function namespace.peek(self: Memory, key: string): unknown
+	local queue = queue_at(self, key)
+	return if queue == nil then nil else snapshot.copy(queue[1])
+end
+
+local function deadline(now: number, ttl: number): number
+	local expires_at = finite(now + validate_ttl(ttl), "lease deadline")
+	assert(expires_at > now, "lease deadline must be after the current time")
+	return expires_at
+end
+
+local function active_claim(self: Memory, key: string, now: number): Claim?
+	local claim = self._leases[key]
+	if claim ~= nil and now < claim.expires_at then
+		return claim
+	end
+	return nil
+end
+
+function namespace.acquire(self: Memory, key: string, ttl: number): string?
+	check_mutation(self)
+	local now = self._now()
+	local expires_at = deadline(now, ttl)
+	if active_claim(self, key, now) ~= nil then
+		return nil
+	end
+
+	local id = self._last_token + 1
+	assert(id > self._last_token, "memory lease token space exhausted")
+	local token = string.format("%.0f", id)
+
+	self._last_token = id
+	self._leases[key] = { token = token, expires_at = expires_at }
+	return token
+end
+
+function namespace.renew(self: Memory, key: string, token: string, ttl: number): boolean
+	check_mutation(self)
+	local now = self._now()
+	local expires_at = deadline(now, ttl)
+	local claim = active_claim(self, key, now)
+	if claim == nil or claim.token ~= token then
+		return false
+	end
+
+	claim.expires_at = math.max(claim.expires_at, expires_at)
+	return true
+end
+
+function namespace.release(self: Memory, key: string, token: string): boolean
+	check_mutation(self)
+	local claim = active_claim(self, key, self._now())
+	if claim == nil or claim.token ~= token then
+		return false
+	end
+
+	self._leases[key] = nil
+	return true
+end
+
+function namespace.valid(self: Memory, key: string, token: string): boolean
+	local claim = active_claim(self, key, self._now())
+	return claim ~= nil and claim.token == token
+end
+
+return function(now: (() -> number)?): MemoryBackend
 	local self = {
 		unsupported = {},
 		_storage = {},
 		_transforming = false,
+
+		_leases = {},
+		_last_token = 0,
+		_now = now or os.clock,
 	}
 
 	self.get = namespace.get
@@ -228,5 +338,14 @@ return function(): MemoryBackend
 	self.has = namespace.has
 	self.members = namespace.members
 	self.range = namespace.range
+
+	self.push = namespace.push
+	self.pop = namespace.pop
+	self.peek = namespace.peek
+
+	self.acquire = namespace.acquire
+	self.renew = namespace.renew
+	self.release = namespace.release
+	self.valid = namespace.valid
 	return self :: MemoryBackend
 end

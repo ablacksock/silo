@@ -15,6 +15,15 @@ export type Operations = {
 	has: boolean,
 	members: boolean,
 	range: boolean,
+
+	push: boolean,
+	pop: boolean,
+	peek: boolean,
+
+	acquire: boolean,
+	renew: boolean,
+	release: boolean,
+	valid: boolean,
 }
 
 export type Operation = keyof<Operations>
@@ -75,6 +84,27 @@ export type Scores = { [string]: number }
 export type OrderedBackend = ValueBackend & {
 	range: ((self: OrderedBackend, options: RangeOptions?) -> ({ string }, Scores))?,
 	size: ((self: OrderedBackend) -> number)?,
+}
+
+export type QueueBackend = {
+	unsupported: Unsupported,
+
+	push: (self: QueueBackend, key: string, value: unknown) -> (),
+	pop: (self: QueueBackend, key: string) -> unknown,
+	peek: (self: QueueBackend, key: string) -> unknown,
+
+	size: (self: QueueBackend, key: string) -> number,
+	erase: (self: QueueBackend, key: string) -> boolean,
+}
+
+export type LeaseBackend = {
+	unsupported: Unsupported,
+
+	acquire: (self: LeaseBackend, key: string, ttl: number) -> string?,
+	renew: (self: LeaseBackend, key: string, token: string, ttl: number) -> boolean,
+	release: (self: LeaseBackend, key: string, token: string) -> boolean,
+
+	valid: (self: LeaseBackend, key: string, token: string) -> boolean,
 }
 
 export type Disconnect = () -> ()
@@ -214,6 +244,30 @@ export type Ordered = {
 	size: (self: Ordered) -> number,
 
 	view: (self: Ordered, key: string) -> View<number?>,
+}
+
+export type Queue<T = unknown> = {
+	_handle: QueueBackend,
+
+	push: (self: Queue<T>, value: T) -> (),
+	pop: (self: Queue<T>) -> T?,
+	peek: (self: Queue<T>) -> T?,
+
+	size: (self: Queue<T>) -> number,
+	erase: (self: Queue<T>) -> boolean,
+}
+
+export type Lease = {
+	renew: (self: Lease, ttl: number?) -> boolean,
+	release: (self: Lease) -> boolean,
+
+	valid: (self: Lease) -> boolean,
+}
+
+export type LeaseStore = {
+	_handle: LeaseBackend,
+
+	acquire: (self: LeaseStore, key: string, ttl: number) -> Lease?,
 }
 
 return {}

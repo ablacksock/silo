@@ -15,6 +15,15 @@ local operations: types.Operations & { [string]: boolean? } = {
 	has = true,
 	members = true,
 	range = true,
+
+	push = true,
+	pop = true,
+	peek = true,
+
+	acquire = true,
+	renew = true,
+	release = true,
+	valid = true,
 }
 
 export type Operation = types.Operation
@@ -30,6 +39,8 @@ export type MapBackend = types.MapBackend
 export type CounterBackend = types.CounterBackend
 export type SetBackend = types.SetBackend
 export type OrderedBackend = types.OrderedBackend
+export type QueueBackend = types.QueueBackend
+export type LeaseBackend = types.LeaseBackend
 
 local function validate(handle: Handle)
 	assert(type(handle) == "table", "expected a silo backend")

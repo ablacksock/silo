@@ -1,6 +1,7 @@
 --!strict
 local lest = require("@lest")
 local silo = require("@silo")
+local memory_with_clock = require("@silo/backends/memory")
 local compliance = require("./compliance")
 
 local memory = silo.backends.memory
@@ -11,6 +12,8 @@ compliance.map(memory)
 compliance.counter(memory)
 compliance.set(memory)
 compliance.ordered(memory)
+compliance.queue(memory)
+compliance.lease(memory_with_clock)
 
 lest.describe("memory backend", function()
 	lest.it("isolates handles and rejects reentrant and yielding mutations", function()

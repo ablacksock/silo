@@ -7,7 +7,7 @@ local map = require("@self/storage/map")
 local counter = require("@self/storage/counter")
 local set = require("@self/storage/set")
 local ordered = require("@self/storage/ordered")
-local memory = require("@self/backends/memory")
+local new_memory = require("@self/backends/memory")
 
 export type Backend = types.Handle
 export type Operation = types.Operation
@@ -48,6 +48,8 @@ return {
 	set = set,
 	ordered = ordered,
 	backends = {
-		memory = memory,
+		memory = function()
+			return new_memory()
+		end,
 	},
 }
